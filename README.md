@@ -11,6 +11,20 @@ small C++ API for pages, game memory, natives, on-screen text and saved settings
 
 > For your own console and game, in single player only. Back up your story save first.
 
+## FW 14.xx preview compatibility
+
+The firmware preview is [v0.4.0-fw14xx-preview.1](https://github.com/nyck511/OpenLeonidaMenu/releases/tag/v0.4.0-fw14xx-preview.1). FW 14.23 was tested by the maintainer; the following additional results are community-reported as of 26 December 2026, not a guarantee for every game build or feature.
+
+| PS5 firmware | Game version | Preview result |
+|---|---|---|
+| 14.23 | 01.002.001 | [Working (community report)](https://x.com/rsan99328/status/2136901099294724563) |
+| 14.40 | 01.002.001 | [Working (community report)](https://x.com/ghostotr_/status/2136883706287783991) |
+| 14.42 | 01.002.001 | [Working (community report)](https://x.com/dakst0/status/2136882422989852905) |
+| 14.40 | 1.003 retail (as reported) | [Not working (community report)](https://x.com/spectralresolut/status/2136896483244826956) |
+| 14.42 | Latest retail update (exact build unconfirmed) | [Incompatible-build warning (community report)](https://x.com/gkmkwanto/status/2136885454956023840) |
+
+Other firmware/game-version combinations remain unverified for this release. See the [community compatibility tracker](https://github.com/nyck511/OpenLeonidaMenu/issues/1) for more reports and [open issues](https://github.com/nyck511/OpenLeonidaMenu/issues) for known problems. When reporting results, please include the exact firmware, game version/title ID, release tag, and any error message or screenshot. Thanks for testing! 🙏🏼
+
 ## Two parts
 
 | Folder | What it is |
