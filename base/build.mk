@@ -10,6 +10,7 @@ PAYLOAD   := $(BUILD)/$(MENU_ID).elf
 # The version, and the commit that it was built from.
 COMMIT       = $(or $(shell git rev-parse --short HEAD 2>/dev/null),unknown)$(if $(shell git status --porcelain 2>/dev/null),-changed)
 RELEASE_FILE = $(BUILD)/release/$(MENU_NAME)Menu-v$(shell cat menu/VERSION)-$(COMMIT).elf
+PROBE_RELEASE_FILE = $(BUILD)/release/$(MENU_NAME)-003002-comparison-probe-v$(shell cat menu/VERSION)-$(COMMIT).elf
 
 PY       ?= python3
 CXX_CORE ?= clang++
@@ -44,12 +45,13 @@ PRIVATE_INC := -Ibase/core/include
 LANGUAGE    := -std=c++20 -fconstexpr-steps=8000000
 WARNINGS    := -Wall -Wextra -Wno-missing-field-initializers -Werror
 
-.PHONY: payload debug release image test test-base test-menu test-docs check format format-check tidy lint deploy natives \
+.PHONY: payload debug release release-probe image test test-base test-menu test-docs check format format-check tidy lint deploy natives \
         native-shapes clean help
 
 help:
 	@echo 'make                build the payload with debug information, $(PAYLOAD) (needs PS5_PAYLOAD_SDK)'
 	@echo 'make release        build it to give away: no debug information, named after version and commit'
+	@echo 'make release-probe  build only the read-only 003002 comparison ELF (no gameplay core or injection)'
 	@echo 'make deploy         send it to the console: PS5_HOST=<address>'
 	@echo 'make image          build only the part that runs inside the game'
 	@echo 'make test           run all tests; test-base, test-menu and test-docs run a part'
@@ -139,6 +141,12 @@ release: $(PAYLOAD_PARTS)
 	@mkdir -p $(BUILD)/release
 	@$(MAKE) --no-print-directory -f base/loader/Makefile OUT=$(RELEASE_FILE) GENERATED=$(GENERATED) RELEASE=1
 
+# This target requires only the small version/offset tables, never the gameplay image or artwork.
+release-probe: $(GENERATED_HDR)
+	@mkdir -p $(BUILD)/release
+	@$(MAKE) --no-print-directory -f base/loader/Makefile OUT=$(PROBE_RELEASE_FILE) \
+	    GENERATED=$(GENERATED) RELEASE=1 PROBE_003002=1
+
 deploy: payload
 	@$(MAKE) --no-print-directory -f base/loader/Makefile deploy OUT=$(PAYLOAD) \
 	    GENERATED=$(GENERATED)
@@ -165,7 +173,7 @@ $(eval $(call TEST_BINARY,base,$(TEST_CORE) $(SUPPORT) base/tests/support/menu.c
     $(wildcard base/tests/core/*.cpp),))
 $(eval $(call TEST_BINARY,menu,$(TEST_CORE) $(SUPPORT) $(MENU_SRC) \
     $(call find,menu/tests,*.cpp),))
-$(eval $(call TEST_BINARY,loader,$(addprefix base/loader/src/,verify.cpp stub.cpp builds.cpp relocations.cpp song.cpp \
+$(eval $(call TEST_BINARY,loader,$(addprefix base/loader/src/,verify.cpp stub.cpp builds.cpp game.cpp relocations.cpp song.cpp \
     mp3_decoder.cpp flac_decoder.cpp vorbis_decoder.cpp music_player.cpp code_hooks.cpp) base/core/src/text.cpp \
     base/tests/support/main.cpp $(wildcard base/tests/loader/*.cpp),-Ibase/loader/include -isystem base/third_party))
 

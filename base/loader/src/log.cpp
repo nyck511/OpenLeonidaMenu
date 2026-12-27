@@ -3,10 +3,17 @@
 #include <cstdio>
 
 #include <sys/stat.h>
+#include <unistd.h>
 
+#include <ps5/kernel.h>
 #include <ps5/klog.h>
 
+#include "ol_build.hpp"
 #include "ol_version.hpp"
+
+#ifndef OL_SDK_BUILD_LABEL
+#define OL_SDK_BUILD_LABEL "unrecorded"
+#endif
 
 namespace ol::loader::detail {
 
@@ -39,3 +46,12 @@ void showNotification(const char *message) {
 }
 
 } // namespace ol::loader::detail
+
+namespace ol::loader {
+
+void logSessionIdentity(const char *artifact) {
+    log("session: artifact=", artifact, ", source=", version::build, ", pid=", getpid(),
+        ", firmware_raw=", Hex{kernel_get_fw_version()}, ", sdk=", OL_SDK_BUILD_LABEL);
+}
+
+} // namespace ol::loader

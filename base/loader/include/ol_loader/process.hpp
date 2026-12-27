@@ -5,8 +5,12 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 #include <sys/types.h>
+
+#include "ol_loader/read_probe.hpp"
+#include "ol_loader/verify.hpp"
 
 /*
  * The loader's window into the console and a running game: debugger rights, process lookup, memory
@@ -39,6 +43,12 @@ class Process {
     [[nodiscard]] uint64_t base() const;
 
     bool readBytes(uint64_t address, std::span<uint8_t> out) const;
+
+    /* A fully parsed KERN_PROC_VMMAP snapshot, or nothing when unavailable or malformed. */
+    [[nodiscard]] std::vector<MemoryRange> memory() const;
+
+    /* A bounded, independently repeated read. Leaves out untouched unless verified. */
+    [[nodiscard]] ReadState probeRead(uint64_t address, std::span<uint8_t> out, ReadKind kind) const;
 
     template <typename T> [[nodiscard]] std::optional<T> read(uint64_t address) const {
         T value = {};

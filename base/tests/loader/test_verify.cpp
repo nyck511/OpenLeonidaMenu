@@ -4,6 +4,7 @@
 #include "ol_loader/verify.hpp"
 
 #include <cstring>
+#include <limits>
 
 using namespace ol;
 using namespace ol::loader;
@@ -91,4 +92,73 @@ TEST(keepsOnlyWholeSaves) {
     CHECK(!isWholeWith([](SettingsCopy &copy) { copy.text = ""; }));
     CHECK(!isWholeWith([](SettingsCopy &copy) { copy.sequenceAfter = 4; }));
     CHECK(!isWholeWith([](SettingsCopy &copy) { copy.sequence = copy.sequenceAfter = 3; })); /* still being written */
+}
+
+TEST(findsAnUnusedReachableRegionAfterTheGameMoves) {
+    constexpr size_t size = 0x33d000;
+    CHECK(findFreeRegion(0x6730c000, size, {}) == usualRegion);
+    CHECK(findFreeRegion(0x70834000, size, {}) == usualRegion);
+    const std::array<MemoryRange, 3> used = {
+        {{0x4b40000, 0x13308000}, {0x133c0000, 0x13400000}, {0x127a6c000, 0x127c0c000}}};
+    CHECK(findFreeRegion(0x4b40000, size, used) == 0x18000000);
+    const auto low = findFreeRegion(0x6234000, size, {});
+    CHECK(low.has_value());
+    CHECK(!isInImage(0x6234000, low.value_or(0)));
+    for (uint64_t base = 0x400000; base < 0x80000000; base += 0x1234000) {
+        const auto place = findFreeRegion(base, size, {});
+        CHECK(place.has_value());
+        if (place) {
+            CHECK(*place >= base + 0x10000000 || *place + size <= base);
+            CHECK(isReachable(base, *place) && isReachable(base + 0x10000000, *place));
+            CHECK(isReachable(*place + size, base) && isReachable(base, *place + size));
+        }
+    }
+}
+
+TEST(allocationRejectsEveryOverlappingByteIncludingSmallIslandsAndRoundedTail) {
+    constexpr uint64_t base = 0x6730c000;
+    constexpr size_t size = 0x10001;
+    const std::array<MemoryRange, 1> island = {{{usualRegion + 1, usualRegion + 2}}};
+    CHECK(findFreeRegion(base, size, island) == 0x14000000);
+    const std::array<MemoryRange, 1> endIsland = {{{usualRegion + 0x13fff, usualRegion + 0x14000}}};
+    CHECK(findFreeRegion(base, size, endIsland) == 0x14000000);
+    const std::array<MemoryRange, 2> adjacent = {
+        {{usualRegion - 1, usualRegion}, {usualRegion + 0x14000, usualRegion + 0x14001}}};
+    CHECK(findFreeRegion(base, size, adjacent) == usualRegion);
+    CHECK(!isInside(adjacent, usualRegion));
+    CHECK(isInside(adjacent, usualRegion - 1));
+    CHECK(isInside(adjacent, usualRegion + 0x14000));
+}
+
+TEST(allocationSelectionRejectsInvalidSizesMapsAndOverflow) {
+    constexpr uint64_t base = 0x6730c000;
+    constexpr uint64_t maximum = std::numeric_limits<uint64_t>::max();
+    for (size_t size : {size_t{0}, std::numeric_limits<size_t>::max(), size_t{0x80000000}}) {
+        CHECK(!findFreeRegion(base, size, {}));
+        CHECK(!chooseRegion(base, size, {}));
+    }
+    CHECK(!findFreeRegion(0, 0x1000, {}));
+    CHECK(!findFreeRegion(maximum - 0x10000000 + 1, 0x1000, {}));
+    CHECK(!findFreeRegion(maximum - 0x10000000, 0x1000, {}));
+    CHECK(!findFreeRegion(0x1000000000, 0x1000, {})); /* no candidate in rel32 range */
+    const std::array<MemoryRange, 1> full = {{{usualRegion, 0x100000000}}};
+    CHECK(!findFreeRegion(base, 0x1000, full));
+    for (const MemoryRange invalid : {MemoryRange{4, 4}, MemoryRange{5, 4}}) {
+        const std::array<MemoryRange, 1> used = {invalid};
+        CHECK(!findFreeRegion(base, 0x1000, used));
+        CHECK(!chooseRegion(base, 0x1000, used));
+    }
+}
+
+TEST(usesOnlyTheCheckedUsualHintWhenTheMapDoesNotIdentifyTheGame) {
+    constexpr uint64_t base = 0x6730c000;
+    constexpr size_t size = 0x33d000;
+    CHECK(chooseRegion(base, size, {}) == usualRegion);
+    const std::array<MemoryRange, 1> partial = {{{0x20000000, 0x21000000}}};
+    CHECK(chooseRegion(base, size, partial) == usualRegion);
+    const std::array<MemoryRange, 1> occupied = {{{usualRegion + 1, usualRegion + 2}}};
+    CHECK(!chooseRegion(base, size, occupied));
+    CHECK(!chooseRegion(usualRegion, size, {})); /* fallback cannot overlap the image */
+    const std::array<MemoryRange, 2> complete = {{{base, base + 0xe880000}, {usualRegion + 1, usualRegion + 2}}};
+    CHECK(chooseRegion(base, size, complete) == 0x14000000);
 }

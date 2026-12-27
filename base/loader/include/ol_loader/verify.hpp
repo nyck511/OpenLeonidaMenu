@@ -40,6 +40,21 @@ bool isCall(const CallCode &code, uint64_t from, uint64_t to);
 /* Whether an address is within the game's own image. */
 bool isInImage(uint64_t base, uint64_t address);
 
+/* Memory from start up to, but not including, end. */
+struct MemoryRange {
+    uint64_t start = 0;
+    uint64_t end = 0;
+};
+
+bool isInside(std::span<const MemoryRange> ranges, uint64_t address);
+
+/* Allocation selection from upstream ac1e167, with whole-range overlap and overflow checks. */
+inline constexpr uint64_t usualRegion = 0x10000000;
+std::optional<uint64_t> findFreeRegion(uint64_t base, size_t size, std::span<const MemoryRange> used);
+
+/* A missing map permits only the usual hint, still checked against every known range and the image. */
+std::optional<uint64_t> chooseRegion(uint64_t base, size_t size, std::span<const MemoryRange> used);
+
 /* What was read from the shared block for one save, in this order. */
 struct SettingsCopy {
     uint32_t sequence = 0;

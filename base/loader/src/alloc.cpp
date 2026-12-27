@@ -58,8 +58,9 @@ std::optional<uint64_t> runStub(const Process &process, uint64_t hook, const Cal
         log("alloc: timed out waiting for the game thread to run mmap");
         return std::nullopt;
     }
-    if (*address % Process::pageSize != 0 || !isReachable(hook, *address)) {
-        log("alloc: mmap returned ", Hex{*address}, ", not a page-aligned near address");
+    /* Upstream ac1e167: data at an occupied hint is not the stub's result marker. */
+    if (*address != hint) {
+        log("alloc: found ", Hex{*address}, " at ", Hex{hint}, ", which is not from our mmap");
         return std::nullopt;
     }
     return address;

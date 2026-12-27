@@ -14,6 +14,7 @@
 
 #include "ol_loader/builds.hpp"
 #include "ol_loader/files.hpp"
+#include "ol_loader/memory_records.hpp"
 
 namespace ol::loader {
 
@@ -41,9 +42,16 @@ std::vector<uint8_t> processRecords(int kind, pid_t id) {
     if (sysctl(query, std::size(query), nullptr, &size, nullptr, 0) != 0 || size == 0) {
         return {};
     }
+    constexpr size_t maximumRecords = 64 * 1024 * 1024;
+    if (size > maximumRecords || size / 4 > maximumRecords - size) {
+        return {};
+    }
     std::vector<uint8_t> records(size + (size / 4)); /* more may start in the meantime */
     size = records.size();
     if (sysctl(query, std::size(query), records.data(), &size, nullptr, 0) != 0) {
+        return {};
+    }
+    if (size > records.size()) {
         return {};
     }
     records.resize(size);
@@ -115,6 +123,19 @@ bool Process::readBytes(uint64_t address, std::span<uint8_t> out) const {
     return eachPage(address, out.size(), [&](intptr_t at, size_t done, size_t size) {
         return mdbg_copyout(id_, at, out.data() + done, size) == 0;
     });
+}
+
+ReadState Process::probeRead(uint64_t address, std::span<uint8_t> out, ReadKind kind) const {
+    return probeReadBytes(address, out, kind,
+                          [this](uint64_t at, std::span<uint8_t> bytes) { return readBytes(at, bytes); });
+}
+
+std::vector<MemoryRange> Process::memory() const {
+    const std::vector<uint8_t> records = processRecords(KERN_PROC_VMMAP, id_);
+    const auto ranges = parseMemoryRanges(records, {.size = offsetof(kinfo_vmentry, kve_structsize),
+                                                    .start = offsetof(kinfo_vmentry, kve_start),
+                                                    .end = offsetof(kinfo_vmentry, kve_end)});
+    return ranges.value_or(std::vector<MemoryRange>{});
 }
 
 uint64_t Process::readPointer(uint64_t address) const {

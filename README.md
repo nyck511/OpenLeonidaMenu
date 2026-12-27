@@ -83,6 +83,7 @@ unless changed in the settings. The log and settings are in `/data/openleonida/`
 
 ## More
 
+- [EXPERIMENTAL_FW14.md](base/docs/EXPERIMENTAL_FW14.md): separate 01.003.001 experimental trainer and read-only 01.003.002 comparison probe, evidence limits and test reports
 - [FORKING.md](base/docs/FORKING.md): make your own menu, with an example, and keep it up to date
 - [API.md](base/docs/API.md): what a page or feature can use
 - [OFFSETS.md](base/docs/OFFSETS.md): game addresses, and supporting another game version

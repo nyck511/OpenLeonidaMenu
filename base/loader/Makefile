@@ -10,9 +10,23 @@ ifeq ($(wildcard $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk),)
 endif
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 
-SRC      := $(wildcard base/loader/src/*.cpp) base/core/src/text.cpp
+ifeq ($(PROBE_003002),1)
+# The comparison ELF has no gameplay entry point, injection, allocation, hooks or runtime loop.
+SRC := base/loader/probe/main.cpp $(addprefix base/loader/src/,process.cpp game.cpp verify.cpp builds.cpp \
+       tables.cpp log.cpp files.cpp) base/core/src/text.cpp
+GENERATED_HEADERS := $(addprefix $(GENERATED)/,ol_ids.hpp ol_builds.hpp ol_version.hpp ol_build.hpp)
+else
+SRC := $(wildcard base/loader/src/*.cpp) base/core/src/text.cpp
+GENERATED_HEADERS := $(wildcard $(GENERATED)/*.hpp)
+endif
 CXXFLAGS := -std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Wno-missing-field-initializers -Werror -O2 \
             -Ibase/loader/include -Ibase/core/include -Ibase/include -I$(GENERATED) -isystem base/third_party
+CXXFLAGS += -DOL_SDK_BUILD_LABEL='"$(or $(SDK_BUILD_LABEL),unrecorded)"'
+
+ifeq ($(PROBE_003002),1)
+# Discard unused mutation helpers from the shared process/files translation units.
+CXXFLAGS += -ffunction-sections -fdata-sections -Wl,--gc-sections
+endif
 
 # A release has neither debug information nor the folders of whoever built it.
 ifeq ($(RELEASE),1)
@@ -26,7 +40,7 @@ endif
 all: $(OUT)
 
 $(OUT): $(SRC) $(wildcard base/third_party/*/* base/loader/include/ol_loader/*.hpp base/core/include/core/*.hpp \
-        base/include/ol/*.hpp $(GENERATED)/*.hpp)
+        base/include/ol/*.hpp) $(GENERATED_HEADERS)
 	@echo '  CXX   $@'
 	@$(CXX) $(CXXFLAGS) -o $@ $(SRC)
 

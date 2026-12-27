@@ -67,15 +67,26 @@ std::optional<Game> waitForGame() {
     constexpr milliseconds poll = 500ms;
     constexpr std::chrono::minutes startLimit = 2min;
     constexpr milliseconds loadLimit = 1min;
-    milliseconds missing = 0ms;
-    milliseconds loading = 0ms;
+    using Clock = std::chrono::steady_clock;
+    const auto started = Clock::now();
+    std::optional<Clock::time_point> loadingStarted;
+    bool loggedMissing = false;
     for (;; std::this_thread::sleep_for(poll)) {
+        const auto probeStarted = Clock::now();
         const GameCheck check = checkGame();
+        const auto now = Clock::now();
         switch (check.state) {
         case GameState::Ready:
             log("probe: ", check.detail);
             notify("Game found. The menu loads in story mode.");
             return check.game;
+
+        case GameState::ComparisonOnly:
+            log("probe: ", check.detail);
+            logProbes(check, true);
+            log("probe: comparison-only result cannot load the menu; nothing was written");
+            notify("Read-only comparison only. Nothing was written. See loader.log.");
+            return std::nullopt;
 
         case GameState::Unsupported:
             log("probe: ", check.detail, "; nothing was written");
@@ -84,35 +95,35 @@ std::optional<Game> waitForGame() {
             return std::nullopt;
 
         case GameState::Missing:
-            if (loading > 0ms) {
+            if (loadingStarted) {
                 log("probe: the game closed while starting; nothing was written");
                 notify("The game closed. Send the menu again.");
                 return std::nullopt;
             }
-            if (missing == 0ms) {
+            if (!loggedMissing) {
+                loggedMissing = true;
                 log("wait: ", check.detail, "; waiting up to ", startLimit.count(), " minutes for it to start");
                 notify("Waiting ", startLimit.count(), " minutes for the game to start.");
             }
-            if (missing >= startLimit) {
+            if (now - started >= startLimit) {
                 log("wait: the game did not start; exiting");
                 notify("The game did not start. Send the menu again.");
                 return std::nullopt;
             }
-            missing += poll;
             break;
 
         case GameState::NotReady:
-            if (loading >= loadLimit) {
-                log("probe: ", check.detail);
-                logMismatches(check.game);
-                log("probe: not ready; nothing was written");
-                notify("The menu does not fit this game. See loader.log.");
-                return std::nullopt;
-            }
-            if (loading == 0ms) {
+            if (!loadingStarted) {
+                loadingStarted = probeStarted;
                 log("wait: ", check.detail, "; giving it time to load");
             }
-            loading += poll;
+            if (now - *loadingStarted >= loadLimit) {
+                log("probe: ", check.detail);
+                logMismatches(check);
+                log("probe: not ready; nothing was written");
+                notify("Game validation did not pass. See loader.log.");
+                return std::nullopt;
+            }
             break;
         }
     }

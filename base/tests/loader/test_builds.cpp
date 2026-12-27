@@ -14,6 +14,8 @@ constexpr const char *newTitles[] = {"AAAA00001", "BBBB00002", nullptr};
 constexpr Build makeNewBuild() {
     Build build = {.version = "01.003.001", .titleIds = newTitles, .imageBase = 0x400000, .value = {}};
     build.value[natives::playerHandle.index] = 0x401000;
+    build.value[addresses::padStub.index] = 0x405000;
+    build.value[addresses::padSlot.index] = 0x406000;
     build.value[addresses::playerPed.index] = unknownOffset;
     build.value[values::movieDef.index] = 0x48;
     return build;

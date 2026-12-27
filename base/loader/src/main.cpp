@@ -28,7 +28,7 @@ namespace {
 
 /* In percent. Only one of the system's libraries has the function, and it may not be there. */
 std::optional<int32_t> readFanSpeed() {
-    using GetDuty = int32_t(uint16_t *duty, void *details);
+    using GetDuty = int32_t(uint16_t * duty, void *details);
     constexpr int32_t fullDuty = 1024;
     static auto *const getDuty = [] {
         void *const library = dlopen("libkernel_sys.sprx", RTLD_LAZY);
@@ -142,6 +142,7 @@ bool isOnlyLoader() {
 } // namespace
 
 int main() {
+    logSessionIdentity("trainer-003001-fw14xx-experimental");
     log(version::menuName, " ", version::menu, " (base ", version::base, ")");
     if (!isOnlyLoader()) {
         log("another loader is already running; exiting");
