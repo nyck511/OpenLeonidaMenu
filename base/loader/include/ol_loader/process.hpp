@@ -19,6 +19,7 @@
  * not write to the game's data either. A process that knows this about itself writes through the physical memory.
  */
 
+#include "ol_loader/read_probe.hpp"
 #include "ol_loader/remote.hpp"
 #include "ol_loader/shared_memory.hpp"
 #include "ol_loader/verify.hpp"
@@ -51,6 +52,7 @@ class Process {
     /* Finds out whether the code of its main module is hidden. */
     void lookAtCode();
     [[nodiscard]] bool hidesCode() const { return hidesCode_; }
+    [[nodiscard]] ReadState codeReadState() const { return codeReadState_; }
 
     /* It has this memory at `place`. From now on, the loader reads and writes that part directly, not through the
      * system. */
@@ -60,6 +62,7 @@ class Process {
     }
 
     bool readBytes(uint64_t address, std::span<uint8_t> out) const;
+    [[nodiscard]] ReadState probeRead(uint64_t address, std::span<uint8_t> out, ReadKind kind) const;
 
     /* All the memory it has, or nothing when the console does not tell. Reading an address does not tell whether
      * anything is there: the debugger gives zeros for one without memory. */
@@ -107,6 +110,7 @@ class Process {
 
     pid_t id_ = 0;
     bool hidesCode_ = false;
+    ReadState codeReadState_ = ReadState::InvalidRange;
     MemoryRange code_; /* what was looked at */
     std::shared_ptr<SharedMemory> shared_;
     uint64_t sharedPlace_ = 0;

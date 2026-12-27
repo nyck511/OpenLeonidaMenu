@@ -8,6 +8,10 @@
 
 #include "ol_version.hpp"
 
+#ifndef OL_SDK_BUILD_LABEL
+#define OL_SDK_BUILD_LABEL "unrecorded"
+#endif
+
 namespace ol::loader::detail {
 
 namespace {
@@ -45,6 +49,10 @@ namespace ol::loader {
 
 void startNewLog() {
     std::rename(files::log, files::previousLog);
+}
+
+void logSessionIdentity(const char *artifact) {
+    log("session: role=", artifact, ", pid=", getpid(), ", sdk=", OL_SDK_BUILD_LABEL);
 }
 
 } // namespace ol::loader

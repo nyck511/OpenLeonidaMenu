@@ -18,6 +18,7 @@
 #include "ol_loader/builds.hpp"
 #include "ol_loader/files.hpp"
 #include "ol_loader/log.hpp"
+#include "ol_loader/memory_records.hpp"
 #include "ol_loader/physical.hpp"
 
 namespace ol::loader {
@@ -46,9 +47,16 @@ std::vector<uint8_t> processRecords(int kind, pid_t id) {
     if (sysctl(query, std::size(query), nullptr, &size, nullptr, 0) != 0 || size == 0) {
         return {};
     }
+    constexpr size_t maximumRecords = 64 * 1024 * 1024;
+    if (size > maximumRecords || size / 4 > maximumRecords - size) {
+        return {};
+    }
     std::vector<uint8_t> records(size + (size / 4)); /* more may start in the meantime */
     size = records.size();
     if (sysctl(query, std::size(query), records.data(), &size, nullptr, 0) != 0) {
+        return {};
+    }
+    if (size > records.size()) {
         return {};
     }
     records.resize(size);
@@ -131,12 +139,10 @@ void Process::lookAtCode() {
     const auto code = std::ranges::find(all, start, &MemoryRange::start);
     code_ = code == all.end() ? MemoryRange{.start = start, .end = start + remote::pageSize} : *code;
 
-    std::array<uint8_t, 0x100> first;
-    std::array<uint8_t, 0x100> second;
-    first.fill(0xcc);
-    second.fill(0x33);
-    hidesCode_ = readBytes(start, first) && readBytes(start, second) &&
-                 (first != second || std::ranges::all_of(first, [](uint8_t byte) { return byte == 0; }));
+    std::array<uint8_t, 0x100> sample;
+    codeReadState_ = probeRead(start, sample, ReadKind::Code);
+    const bool executeOnly = actsAsHidden || ((code_.protection & (PROT_READ | PROT_WRITE | PROT_EXEC)) == PROT_EXEC);
+    hidesCode_ = isRestrictedCodeSample(codeReadState_, executeOnly);
 }
 
 uint8_t *Process::findShared(uint64_t address, size_t size) const {
@@ -162,19 +168,18 @@ bool Process::readBytes(uint64_t address, std::span<uint8_t> out) const {
     });
 }
 
+ReadState Process::probeRead(uint64_t address, std::span<uint8_t> out, ReadKind kind) const {
+    return probeReadBytes(address, out, kind,
+                          [this](uint64_t at, std::span<uint8_t> bytes) { return readBytes(at, bytes); });
+}
+
 std::vector<MemoryRange> Process::memory() const {
     const std::vector<uint8_t> records = processRecords(KERN_PROC_VMMAP, id_);
-    std::vector<MemoryRange> ranges;
-    constexpr size_t needed = offsetof(kinfo_vmentry, kve_protection) + sizeof(int);
-    for (size_t at = 0; at + needed <= records.size();) {
-        const auto &entry = *reinterpret_cast<const kinfo_vmentry *>(records.data() + at);
-        if (entry.kve_structsize < static_cast<int>(needed)) {
-            break;
-        }
-        ranges.push_back({entry.kve_start, entry.kve_end, entry.kve_protection});
-        at += static_cast<size_t>(entry.kve_structsize);
-    }
-    return ranges;
+    const auto ranges = parseMemoryRanges(records, {.size = offsetof(kinfo_vmentry, kve_structsize),
+                                                    .start = offsetof(kinfo_vmentry, kve_start),
+                                                    .end = offsetof(kinfo_vmentry, kve_end),
+                                                    .protection = offsetof(kinfo_vmentry, kve_protection)});
+    return ranges.value_or(std::vector<MemoryRange>{});
 }
 
 uint64_t Process::readPointer(uint64_t address) const {

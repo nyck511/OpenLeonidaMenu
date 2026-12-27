@@ -24,6 +24,9 @@ void showNotification(const char *message);
 /* Starts an empty loader.log. The one of the last run stays as loader.prev.log. */
 void startNewLog();
 
+/* Adds runtime and SDK identity to the upstream version/build/firmware line. */
+void logSessionIdentity(const char *artifact);
+
 /*
  * Writes a line to klog and to loader.log in the menu's data folder. The loader has no console, so
  * the log file is read back over FTP or the payload manager when testing.

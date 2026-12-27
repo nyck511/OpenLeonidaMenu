@@ -126,3 +126,43 @@ TEST(aHookThatFailsTakesTheOthersWithIt) {
         }
     }
 }
+
+TEST(doesNotTreatUnstableOrRefusedHeadersAsHiddenCodeEvidence) {
+    for (ReadState state : {ReadState::Refused, ReadState::Unstable, ReadState::InvalidRange}) {
+        const HiddenGame hidden(builds[0]);
+        fakeProcess.forcedHeaderRead = state;
+        const GameCheck check = checkGame();
+        CHECK(check.state == GameState::NotReady);
+        CHECK(!check.game.process.hidesCode());
+        CHECK(check.dataProbes.empty());
+        CHECK_EQUAL(fakeProcess.reads, 0);
+    }
+}
+
+TEST(hiddenDataSlotReadFailuresStayUnverifiedAndLoggingUsesTheCachedResult) {
+    const HiddenGame hidden(builds[0]);
+    fakeProcess.refusedAddress = hidden.game().address(addresses::imageSlot);
+    const GameCheck check = checkGame();
+    CHECK(check.state == GameState::NotReady);
+    CHECK(check.game.process.hidesCode());
+    CHECK_EQUAL(check.dataProbes.size(), 4U);
+    CHECK(std::ranges::any_of(check.dataProbes, [](const CodeProbe &probe) {
+        return probe.state == ProbeState::ReadFailed && probe.readState == ReadState::Refused;
+    }));
+    const int reads = fakeProcess.reads;
+    logMismatches(check);
+    CHECK_EQUAL(fakeProcess.reads, reads);
+}
+
+TEST(partiallyCopiedHeaderNeverSelectsTheHiddenRouteOnARealOffsetFixture) {
+    const HiddenGame hidden(builds[0]);
+    fakeProcess.partialHeaderCopy = true;
+    const GameCheck check = checkGame();
+    CHECK(check.state == GameState::NotReady);
+    CHECK(!check.game.process.hidesCode());
+    CHECK(check.codeHeader.readState == ReadState::PartialCopy);
+    CHECK(check.nativeProbes.empty());
+    CHECK(check.dataProbes.empty());
+    CHECK_EQUAL(fakeProcess.reads, 2); /* only the two header samples, no data-route validation */
+    CHECK(check.detail.find("partial-copy") != std::string::npos);
+}

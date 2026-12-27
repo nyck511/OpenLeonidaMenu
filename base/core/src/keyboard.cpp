@@ -16,7 +16,17 @@ class WideText {
     void set(const char *text) {
         int32_t length = 0;
         while (*text != '\0' && length < longestTyped) {
-            letters_[length++] = next(text);
+            uint32_t letter = next(text);
+            if (letter >= 0x10000) {
+                if (length + 2 > longestTyped) {
+                    break; /* never leave half of a surrogate pair at the limit */
+                }
+                letter -= 0x10000;
+                letters_[length++] = static_cast<char16_t>(0xD800U + (letter >> 10U));
+                letters_[length++] = static_cast<char16_t>(0xDC00U + (letter & 0x3FFU));
+            } else {
+                letters_[length++] = static_cast<char16_t>(letter);
+            }
         }
         letters_[length] = u'\0';
     }
@@ -24,17 +34,46 @@ class WideText {
     [[nodiscard]] const char16_t *letters() const { return letters_; }
 
   private:
-    /* Takes one letter off a UTF-8 text. */
-    static char16_t next(const char *&text) {
+    /* Takes one Unicode scalar off UTF-8. Malformed input becomes the replacement character;
+     * valid continuation bytes already consumed belong to that replacement, and a non-continuation
+     * stays for the next character. Bounds below also reject overlong forms and surrogate scalars. */
+    static uint32_t next(const char *&text) {
+        constexpr uint32_t replacement = 0xFFFD;
         const auto first = static_cast<uint8_t>(*text++);
         if (first < 0x80) {
             return first;
         }
-        uint32_t letter = first < 0xE0 ? first & 0x1FU : first & 0x0FU;
-        while ((static_cast<uint8_t>(*text) & 0xC0U) == 0x80) {
-            letter = (letter << 6U) | (static_cast<uint8_t>(*text++) & 0x3FU);
+        int32_t remaining = 0;
+        uint32_t letter = 0;
+        uint8_t least = 0x80;
+        uint8_t most = 0xBF;
+        if (first >= 0xC2 && first <= 0xDF) {
+            remaining = 1;
+            letter = first & 0x1FU;
+        } else if (first >= 0xE0 && first <= 0xEF) {
+            remaining = 2;
+            letter = first & 0x0FU;
+            least = first == 0xE0 ? 0xA0 : least;
+            most = first == 0xED ? 0x9F : most;
+        } else if (first >= 0xF0 && first <= 0xF4) {
+            remaining = 3;
+            letter = first & 0x07U;
+            least = first == 0xF0 ? 0x90 : least;
+            most = first == 0xF4 ? 0x8F : most;
+        } else {
+            return replacement;
         }
-        return static_cast<char16_t>(letter);
+        for (int32_t i = 0; i < remaining; i++) {
+            const auto byte = static_cast<uint8_t>(*text);
+            if (byte < least || byte > most) {
+                return replacement;
+            }
+            letter = (letter << 6U) | (byte & 0x3FU);
+            text++;
+            least = 0x80;
+            most = 0xBF;
+        }
+        return letter;
     }
 
     char16_t letters_[longestTyped + 1];

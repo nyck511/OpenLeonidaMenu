@@ -11,6 +11,10 @@ struct FakeProcess {
     std::string title;
     std::string version;
     uint64_t base = 0;
+    int reads = 0;
+    bool partialHeaderCopy = false;
+    uint64_t refusedAddress = 0;
+    std::optional<ol::loader::ReadState> forcedHeaderRead;
     int slotWrites = 0;
     int failingSlotWrite = 0; /* counts from 1 */
 };

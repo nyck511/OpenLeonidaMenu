@@ -33,7 +33,7 @@ namespace {
 
 /* In percent. Only one of the system's libraries has the function, and it may not be there. */
 std::optional<int32_t> readFanSpeed() {
-    using GetDuty = int32_t(uint16_t *duty, void *details);
+    using GetDuty = int32_t(uint16_t * duty, void *details);
     constexpr int32_t fullDuty = 1024;
     static auto *const getDuty = [] {
         void *const library = dlopen("libkernel_sys.sprx", RTLD_LAZY);
@@ -179,6 +179,7 @@ int main() {
     }
     log(version::menuName, " ", version::menu, " (base ", version::base, "), Build ID ", version::build, ", firmware ",
         Hex{kernel_get_fw_version()});
+    logSessionIdentity("full-menu-v05-fw1423-candidate");
     if (!isOnly) {
         log("another loader is already running; exiting");
         notify("Already running.");

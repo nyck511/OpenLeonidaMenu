@@ -82,34 +82,57 @@ bool isCall(const CallCode &code, uint64_t from, uint64_t to) {
 }
 
 namespace {
-constexpr uint64_t imageSpan = 0x10000000; /* more than any version needs */
+constexpr uint64_t imageSpan = 0x10000000; /* more than any supported version needs */
+constexpr uint64_t allocationPage = 0x4000;
+
+std::optional<uint64_t> allocationSize(uint64_t base, size_t size) {
+    constexpr uint64_t maximum = std::numeric_limits<uint64_t>::max();
+    if (base == 0 || base > maximum - imageSpan - sizeof(CallCode) || size == 0 ||
+        size > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
+        return std::nullopt;
+    }
+    return (static_cast<uint64_t>(size) + allocationPage - 1) / allocationPage * allocationPage;
+}
+
+bool validRanges(std::span<const MemoryRange> used) {
+    return std::ranges::all_of(used, [](const MemoryRange &range) { return range.start < range.end; });
+}
+
+bool canAllocate(uint64_t base, uint64_t size, uint64_t start, std::span<const MemoryRange> used) {
+    if (start > std::numeric_limits<uint64_t>::max() - size) {
+        return false;
+    }
+    const uint64_t end = start + size;
+    const uint64_t imageEnd = base + imageSpan;
+    if ((start < imageEnd && end > base) || !isReachable(base, end) || !isReachable(imageEnd, start) ||
+        !isReachable(end, base) || !isReachable(start, imageEnd)) {
+        return false;
+    }
+    /* Test the entire half-open allocation, including small mappings between page-aligned points. */
+    return std::ranges::none_of(
+        used, [start, end](const MemoryRange &range) { return start < range.end && end > range.start; });
+}
 } // namespace
 
 bool isInImage(uint64_t base, uint64_t address) {
-    return address >= base && address < base + imageSpan;
+    return address >= base && address - base < imageSpan;
 }
 
 bool isInside(std::span<const MemoryRange> ranges, uint64_t address) {
-    return std::ranges::any_of(
-        ranges, [address](const MemoryRange &range) { return address >= range.start && address < range.end; });
+    return std::ranges::any_of(ranges, [address](const MemoryRange &range) {
+        return range.start < range.end && address >= range.start && address < range.end;
+    });
 }
 
-std::optional<uint64_t> findFreeRegion(uint64_t base, size_t size, const std::function<bool(uint64_t)> &isUsed) {
+std::optional<uint64_t> findFreeRegion(uint64_t base, size_t size, std::span<const MemoryRange> used) {
+    const auto rounded = allocationSize(base, size);
+    if (!rounded || !validRanges(used)) {
+        return std::nullopt;
+    }
     constexpr uint64_t last = 0xf0000000;
     constexpr uint64_t step = 0x4000000;
-    constexpr uint64_t page = 0x4000;
     for (uint64_t start = usualRegion; start <= last; start += step) {
-        const uint64_t end = start + size;
-        const bool overlaps = start < base + imageSpan && end > base;
-        if (overlaps || !isReachable(base, end) || !isReachable(base + imageSpan, start) || !isReachable(end, base) ||
-            !isReachable(start, base + imageSpan)) {
-            continue;
-        }
-        bool isFree = true;
-        for (uint64_t at = start; isFree && at < end; at += page) {
-            isFree = !isUsed(at);
-        }
-        if (isFree) {
+        if (canAllocate(base, *rounded, start, used)) {
             return start;
         }
     }
@@ -117,10 +140,14 @@ std::optional<uint64_t> findFreeRegion(uint64_t base, size_t size, const std::fu
 }
 
 std::optional<uint64_t> chooseRegion(uint64_t base, size_t size, std::span<const MemoryRange> used) {
-    if (!isInside(used, base)) {
-        return usualRegion;
+    const auto rounded = allocationSize(base, size);
+    if (!rounded || !validRanges(used)) {
+        return std::nullopt;
     }
-    return findFreeRegion(base, size, [used](uint64_t address) { return isInside(used, address); });
+    if (!isInside(used, base)) {
+        return canAllocate(base, *rounded, usualRegion, used) ? std::optional<uint64_t>{usualRegion} : std::nullopt;
+    }
+    return findFreeRegion(base, size, used);
 }
 
 bool SettingsCopy::isWhole() const {
