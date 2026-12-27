@@ -1,0 +1,47 @@
+OpenLeonida full v0.5: one firmware 14.23 smoke test
+
+Date: 2026-12-27
+Game: PPSA38500 / 01.002.001
+Session: existing jailbroken console session; one direct ELF send, followed by game launch.
+ELF SHA-256: 7399f7deca11432e6b18037292c4d956b1f0bcba732fd8587cd30e8467b8703f
+ELF bytes: 3702984
+Build ID: fe1b2f4-changed
+SDK: 0.50-dfcd88c5
+
+Observed loader evidence:
+- All 330 native checks matched; zero mismatches and zero unverified reads.
+- Controller stub and slot checks passed.
+- Shared memory mapping, five hook installations and core initialization completed.
+- The shared address below is this run's allocation result, not a universal offset.
+
+User-confirmed checks:
+- Full OpenLeonida menu visible.
+- Normal character and camera controls with the menu closed.
+- Menu closes and reopens.
+
+Limits:
+- One warm-session test; not a cold-boot or repeated-run reliability result.
+- Individual trainer features and restart persistence were not tested.
+- Other firmware/title/version combinations remain untested for this candidate.
+- Menu/control visibility was confirmed by the user; no screenshot was independently inspected.
+- ps5debug output was not collected. It remains optional, but helpful for reports.
+
+Captured loader.log:
+
+OpenLeonida 0.5.0 (base 0.5.0), Build ID fe1b2f4-changed, firmware 0x14230000
+session: role=full-menu-v05-fw1423-candidate, pid=161, sdk=0.50-dfcd88c5
+wait: the game is not running; waiting up to 2 minutes for it to start
+probe: PPSA38500 01.002.001, pid 164, base 0x2e98000: natives 330/330 (0 mismatch, 0 unverified), controller stub ok, slot ok
+wait: not in story mode yet, waiting for the player
+wait: not in story mode yet, waiting for the HUD
+wait: in story mode after 27700 ms
+alloc: shared 0x35c000 bytes at 0x14000000
+map: core at 0x14004000, settings 8607 bytes
+map: 0x35c000 bytes at 0x14000000
+hooks: frame, controller, render, image and sound in place
+core: [ol] core init
+core: [ol] render hook
+music: 0 songs in /data/openleonida/music
+core: [ol] gfx ui ready
+core: [ol] gfx menu ready
+core: [ol] ready to play, help text shown

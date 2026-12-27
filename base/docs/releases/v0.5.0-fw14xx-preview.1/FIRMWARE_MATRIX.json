@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "artifact": {
+    "file": "OpenLeonidaMenu-v0.5.0-fw14xx-14.23-tested.elf",
+    "bytes": 3702984,
+    "sha256": "7399f7deca11432e6b18037292c4d956b1f0bcba732fd8587cd30e8467b8703f"
+  },
+  "scope": "Exact explicit SDK cases, not every version in a continuous range. Compiled presence is separate from hardware compatibility.",
+  "firmware": [
+    {
+      "firmware": "14.00",
+      "value": "0x14000000",
+      "source_line": 567,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    },
+    {
+      "firmware": "14.10",
+      "value": "0x14100000",
+      "source_line": 568,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    },
+    {
+      "firmware": "14.20",
+      "value": "0x14200000",
+      "source_line": 569,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    },
+    {
+      "firmware": "14.22",
+      "value": "0x14220000",
+      "source_line": 570,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    },
+    {
+      "firmware": "14.23",
+      "value": "0x14230000",
+      "source_line": 571,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "ONE WARM SMOKE TEST PASSED",
+      "tested_title_id": "PPSA38500",
+      "tested_game_version": "01.002.001",
+      "successful_trials": 1
+    },
+    {
+      "firmware": "14.40",
+      "value": "0x14400000",
+      "source_line": 572,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    },
+    {
+      "firmware": "14.42",
+      "value": "0x14420000",
+      "source_line": 573,
+      "sdk_startup_case_in_exact_elf": true,
+      "project_hardware_status": "UNTESTED",
+      "tested_title_id": null,
+      "tested_game_version": null,
+      "successful_trials": 0
+    }
+  ],
+  "sdk": {
+    "label": "0.50-dfcd88c5",
+    "source_commit": "dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0",
+    "source_url": "https://github.com/ps5-payload-dev/sdk/blob/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0/crt/kernel.c#L567-L584",
+    "archive_url": "https://github.com/MyLuxy/overdrive-deps/releases/download/payload-sdk-dfcd88c5/sdk-0.50-dfcd88c5.zip",
+    "archive_sha256": "523c315edfd47edbd8d96c50f144cb056406182a14b0efd588a301384a958f77",
+    "shared_assignments_for_these_seven_cases_only": [
+      {
+        "field": "KERNEL_ADDRESS_TEXT_BASE",
+        "expression": "KERNEL_ADDRESS_DATA_BASE - 0x0CE0000",
+        "source_line": 574
+      },
+      {
+        "field": "KERNEL_ADDRESS_ALLPROC",
+        "expression": "KERNEL_ADDRESS_DATA_BASE + 0x28D9EA0",
+        "source_line": 575
+      },
+      {
+        "field": "KERNEL_ADDRESS_SECURITY_FLAGS",
+        "expression": "KERNEL_ADDRESS_DATA_BASE + 0x0DA4064",
+        "source_line": 576
+      },
+      {
+        "field": "KERNEL_ADDRESS_ROOTVNODE",
+        "expression": "KERNEL_ADDRESS_DATA_BASE + 0x315B510",
+        "source_line": 577
+      },
+      {
+        "field": "KERNEL_ADDRESS_BUS_DATA_DEVICES",
+        "expression": "KERNEL_ADDRESS_DATA_BASE + 0x20A8878",
+        "source_line": 578
+      },
+      {
+        "field": "KERNEL_OFFSET_VMSPACE_P_ROOT",
+        "expression": "0x1d0",
+        "source_line": 579
+      },
+      {
+        "field": "KERNEL_OFFSET_VMSPACE_VM_PMAP",
+        "expression": "0x2e8",
+        "source_line": 580
+      }
+    ],
+    "unknown_firmware": "Default case returns -ENOSYS at lines 583-584. No entries were interpolated or derived.",
+    "equality_limit": "The seven listed assignments share one initializer block for the seven explicit cases. This does not assert that every SDK offset or structure is identical across these firmware versions."
+  },
+  "linked_binary_verification": {
+    "seven_cases_present": true,
+    "shared_initializer": "0x84571",
+    "method": "llvm-objdump-18 --disassemble-symbols=__kernel_init <exact tested ELF>; filtered comparisons inspected against pinned source."
+  },
+  "game_profiles": [
+    {
+      "version": "01.002.001",
+      "title_ids": [
+        "PPSA01547",
+        "PPSA38500"
+      ],
+      "slots_including_unknown": 656,
+      "known_slots": 655,
+      "unknown_slots": 1,
+      "every_compiled_value_matches_generated_table": true
+    },
+    {
+      "version": "01.003.001",
+      "title_ids": [
+        "PPSA01547",
+        "PPSA29660",
+        "PPSA38500"
+      ],
+      "slots_including_unknown": 656,
+      "known_slots": 655,
+      "unknown_slots": 1,
+      "every_compiled_value_matches_generated_table": true
+    }
+  ],
+  "game_profile_note": "Every compiled profile slot matched the generated table. Only PPSA38500 / 01.002.001 on firmware 14.23 has this candidate smoke-test result. No 01.003.002 profile is included.",
+  "hardware_test_scope": [
+    "No cold boot or restart persistence test",
+    "No individual feature coverage claim",
+    "No 01.003.001 hardware compatibility claim",
+    "No other title ID hardware compatibility claim",
+    "No blanket support claim for all 14.xx versions"
+  ],
+  "psn_route_note": "Upstream v0.5 requires kstuff-NG v1.06 or newer for the hidden-code PSN route on 14.40/14.42. That path was not tested here."
+}

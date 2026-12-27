@@ -1,0 +1,26 @@
+base
+build/tests/base: 309 tests passed
+EXIT 0
+
+loader
+build/tests/loader: 92 tests passed
+EXIT 0
+
+hidden
+build/tests/hidden: 8 tests passed
+EXIT 0
+
+menu
+build/tests/menu: 498 tests passed
+EXIT 0
+
+python
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.141s
+
+OK
+EXIT 0
+
+
+Clean reproduction SHA-256: 7399f7deca11432e6b18037292c4d956b1f0bcba732fd8587cd30e8467b8703f
